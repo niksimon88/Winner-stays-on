@@ -1,0 +1,63 @@
+{
+  "seriesName": "Winner Stays On",
+  "libraryDir": "library/players",
+
+  "transcription": {
+    "model": "medium.en",
+    "whisperCppVersion": "1.7.6",
+    "language": "en",
+    "primeWithPlayerNames": true
+  },
+
+  "analysis": {
+    "model": "claude-opus-5-5",
+    "effort": "high"
+  },
+
+  "pauses": {
+    "silenceThresholdDb": "auto",
+    "minSilenceSec": 0.35,
+    "maxPauseSec": 0.6,
+    "keepPauseSec": 0.3,
+    "dramaticPauseSec": 0.9,
+    "leadInSec": 0.4,
+    "tailSec": 0.8,
+    "audioFadeFrames": 2,
+    "punchInOnCuts": true,
+    "punchInScale": 1.06
+  },
+
+  "branding": {
+    "fontFamily": "Inter",
+    "fontFile": null,
+    "winnerColor": "#22C55E",
+    "accentColor": "#FACC15",
+    "cardColor": "#0B1220",
+    "textColor": "#FFFFFF",
+    "showIntroSting": true,
+    "showOutro": true,
+    "showRoundLabel": true,
+    "showStreak": true
+  },
+
+  "sfx": {
+    "enabled": true,
+    "volume": 0.35,
+    "enter": "sfx/whoosh-in.wav",
+    "vs": "sfx/pop.wav",
+    "winner": "sfx/win-chime.wav",
+    "loserExit": "sfx/whoosh-out.wav",
+    "round": "sfx/tick.wav"
+  },
+
+  "formats": {
+    "landscape": { "enabled": true, "width": 1920, "height": 1080, "suffix": "youtube-16x9" },
+    "portrait": { "enabled": true, "width": 1080, "height": 1920, "suffix": "vertical-9x16", "focusX": 0.5 }
+  },
+
+  "render": {
+    "codec": "h264",
+    "crf": 18,
+    "concurrency": null
+  }
+}

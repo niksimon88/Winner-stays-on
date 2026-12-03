@@ -1,0 +1,96 @@
+{
+  "slug": "preview",
+  "seriesName": "Winner Stays On",
+  "video": "",
+  "fps": 30,
+  "sourceWidth": 1920,
+  "sourceHeight": 1080,
+  "sourceDurationSec": 24,
+  "segments": [
+    {
+      "start": 0,
+      "end": 24
+    }
+  ],
+  "rounds": [
+    {
+      "index": 1,
+      "champion": {
+        "id": null,
+        "name": "Player One",
+        "subtitle": "Fly-half",
+        "image": null
+      },
+      "challenger": {
+        "id": null,
+        "name": "Player Two",
+        "subtitle": "Centre",
+        "image": null
+      },
+      "introAt": 2.0,
+      "decisionAt": 6.0,
+      "winner": "challenger"
+    },
+    {
+      "index": 2,
+      "champion": {
+        "id": null,
+        "name": "Player Two",
+        "subtitle": "Centre",
+        "image": null
+      },
+      "challenger": {
+        "id": null,
+        "name": "Player Three",
+        "subtitle": "Wing",
+        "image": null
+      },
+      "introAt": 10.0,
+      "decisionAt": 13.0,
+      "winner": "champion"
+    },
+    {
+      "index": 3,
+      "champion": {
+        "id": null,
+        "name": "Player Two",
+        "subtitle": "Centre",
+        "image": null
+      },
+      "challenger": {
+        "id": null,
+        "name": "Player Four",
+        "subtitle": "Number 8",
+        "image": null
+      },
+      "introAt": 16.5,
+      "decisionAt": 19.0,
+      "winner": "challenger"
+    }
+  ],
+  "branding": {
+    "fontFamily": "Inter",
+    "fontFile": null,
+    "winnerColor": "#22C55E",
+    "accentColor": "#FACC15",
+    "cardColor": "#0B1220",
+    "textColor": "#FFFFFF",
+    "showIntroSting": true,
+    "showOutro": true,
+    "showRoundLabel": true,
+    "showStreak": true
+  },
+  "sfx": {
+    "enabled": true,
+    "volume": 0.35,
+    "enter": "sfx/whoosh-in.wav",
+    "vs": "sfx/pop.wav",
+    "winner": "sfx/win-chime.wav",
+    "loserExit": "sfx/whoosh-out.wav",
+    "round": "sfx/tick.wav"
+  },
+  "audioFadeFrames": 2,
+  "punchInOnCuts": true,
+  "punchInScale": 1.06,
+  "portraitFocusX": 0.5
+}

@@ -1,0 +1,82 @@
+import fs from "node:fs";
+import path from "node:path";
+import { bundle } from "@remotion/bundler";
+import { renderMedia, selectComposition } from "@remotion/renderer";
+import { OUT_DIR, PUBLIC_DIR, ROOT, loadConfig, readJson, EPISODES_DIR } from "./config";
+import { linkOrCopy } from "./media";
+import type { CompositionProps, Episode, Layout } from "../../src/types";
+
+/**
+ * Stage a minimal public folder (hard links, so no extra disk) containing just this
+ * episode's video, the sound effects, fonts and the photos it uses — then bundle with
+ * it symlinked rather than copying multi-GB footage into every bundle.
+ */
+const stagePublic = (episode: Episode) => {
+  const stage = path.join(OUT_DIR, ".stage", episode.slug, "public");
+  fs.rmSync(stage, { recursive: true, force: true });
+  const files = new Set<string>([episode.video]);
+  for (const k of ["enter", "vs", "winner", "loserExit", "round"] as const) files.add(episode.sfx[k]);
+  if (episode.branding.fontFile) files.add(episode.branding.fontFile);
+  for (const r of episode.rounds) for (const p of [r.champion, r.challenger]) if (p.image) files.add(p.image);
+  for (const rel of files) {
+    const src = path.join(PUBLIC_DIR, rel);
+    if (!fs.existsSync(src)) throw new Error(`Missing public/${rel}`);
+    const dest = path.join(stage, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    linkOrCopy(src, dest);
+  }
+  return stage;
+};
+
+export const renderEpisode = async (slug: string, only?: Layout[]) => {
+  const cfg = loadConfig();
+  const episode = readJson<Episode>(path.join(EPISODES_DIR, slug, "episode.json"));
+  const publicDir = stagePublic(episode);
+
+  console.log("▸ Bundling template…");
+  const serveUrl = await bundle({
+    entryPoint: path.join(ROOT, "src", "index.ts"),
+    publicDir,
+    symlinkPublicDir: true,
+    onProgress: () => undefined,
+  });
+
+  // Optional: use an already-installed Chrome/Chromium instead of Remotion's download.
+  const browserExecutable = process.env.BROWSER_EXECUTABLE || null;
+  const outputs: string[] = [];
+  const jobs: { layout: Layout; id: string; suffix: string; enabled: boolean }[] = [
+    { layout: "landscape", id: "WinnerStaysOn-16x9", ...cfg.formats.landscape },
+    { layout: "portrait", id: "WinnerStaysOn-9x16", ...cfg.formats.portrait },
+  ];
+  for (const job of jobs) {
+    if (!job.enabled || (only && !only.includes(job.layout))) continue;
+    const inputProps: CompositionProps = { episode, layout: job.layout };
+    const composition = await selectComposition({ serveUrl, id: job.id, inputProps, browserExecutable });
+    const outputLocation = path.join(OUT_DIR, slug, `${slug}-${job.suffix}.mp4`);
+    fs.mkdirSync(path.dirname(outputLocation), { recursive: true });
+    console.log(`▸ Rendering ${job.suffix} (${composition.width}×${composition.height}, ${(composition.durationInFrames / composition.fps).toFixed(1)}s)`);
+    let last = -1;
+    await renderMedia({
+      serveUrl,
+      composition,
+      inputProps,
+      codec: cfg.render.codec,
+      crf: cfg.render.crf,
+      concurrency: cfg.render.concurrency,
+      browserExecutable,
+      outputLocation,
+      onProgress: ({ progress }) => {
+        const pct = Math.floor(progress * 100);
+        if (pct !== last) {
+          last = pct;
+          process.stdout.write(`\r  ${pct}%   `);
+        }
+      },
+    });
+    process.stdout.write("\n");
+    console.log(`  ✓ ${path.relative(ROOT, outputLocation)}`);
+    outputs.push(outputLocation);
+  }
+  fs.rmSync(path.join(OUT_DIR, ".stage", slug), { recursive: true, force: true });
+  return outputs;
+};

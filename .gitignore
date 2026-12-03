@@ -1,0 +1,10 @@
+node_modules/
+out/
+episodes/*/
+!episodes/.gitkeep
+public/episodes/
+public/library/
+inbox/*
+!inbox/.gitkeep
+.whisper/
+.env
