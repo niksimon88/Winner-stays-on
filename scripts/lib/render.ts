@@ -51,7 +51,7 @@ export const renderEpisode = async (slug: string, only?: Layout[]) => {
   for (const job of jobs) {
     if (!job.enabled || (only && !only.includes(job.layout))) continue;
     const inputProps: CompositionProps = { episode, layout: job.layout };
-    const composition = await selectComposition({ serveUrl, id: job.id, inputProps, browserExecutable });
+    const composition = await selectComposition({ serveUrl, id: job.id, inputProps, browserExecutable, timeoutInMilliseconds: 120_000 });
     const outputLocation = path.join(OUT_DIR, slug, `${slug}-${job.suffix}.mp4`);
     fs.mkdirSync(path.dirname(outputLocation), { recursive: true });
     console.log(`▸ Rendering ${job.suffix} (${composition.width}×${composition.height}, ${(composition.durationInFrames / composition.fps).toFixed(1)}s)`);
@@ -63,6 +63,7 @@ export const renderEpisode = async (slug: string, only?: Layout[]) => {
       codec: cfg.render.codec,
       crf: cfg.render.crf,
       concurrency: cfg.render.concurrency,
+      timeoutInMilliseconds: 120_000,
       browserExecutable,
       outputLocation,
       onProgress: ({ progress }) => {

@@ -1,12 +1,22 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
-export type Probe = { durationSec: number; fps: number; width: number; height: number; hasAudio: boolean };
+export type Probe = {
+  durationSec: number;
+  fps: number;
+  width: number;
+  height: number;
+  hasAudio: boolean;
+  codec: string;
+  pixFmt: string;
+  /** HDR footage (e.g. iPhone HLG / Dolby Vision, or PQ). */
+  hdr: boolean;
+};
 
 export const probe = (file: string): Probe => {
   const out = execFileSync(
     "ffprobe",
-    ["-v", "error", "-show_entries", "stream=codec_type,width,height,avg_frame_rate,r_frame_rate:format=duration", "-of", "json", file],
+    ["-v", "error", "-show_entries", "stream=codec_type,codec_name,pix_fmt,color_transfer,width,height,avg_frame_rate,r_frame_rate:format=duration", "-of", "json", file],
     { encoding: "utf8" },
   );
   const j = JSON.parse(out);
@@ -25,6 +35,9 @@ export const probe = (file: string): Probe => {
     width: v.width,
     height: v.height,
     hasAudio: j.streams.some((s: any) => s.codec_type === "audio"),
+    codec: v.codec_name ?? "",
+    pixFmt: v.pix_fmt ?? "",
+    hdr: ["arib-std-b67", "smpte2084"].includes(v.color_transfer),
   };
 };
 
@@ -44,4 +57,52 @@ export const linkOrCopy = (src: string, dest: string) => {
   } catch {
     fs.copyFileSync(src, dest);
   }
+};
+
+const hasFilter = (name: string) => {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-filters"], { encoding: "utf8" });
+  return new RegExp(`\\s${name}\\s`).test(r.stdout ?? "");
+};
+
+/** Whether the source is too heavy for the renderer to decode directly (4K, HEVC, HDR, 10-bit…). */
+export const needsProxy = (p: Probe) =>
+  Math.max(p.width, p.height) > 1920 || p.codec !== "h264" || p.hdr || !/^yuv420p$|^yuvj420p$/.test(p.pixFmt);
+
+/**
+ * Makes a light 1080p H.264 copy of the interview for rendering (phone footage is often 4K HEVC HDR,
+ * which makes the headless browser run out of memory). Constant frame rate, SDR, AAC audio.
+ */
+export const makeProxy = (input: string, output: string, p: Probe) => {
+  const landscape = p.width >= p.height;
+  const scale = landscape ? "scale=w='min(1920,iw)':h=-2" : "scale=w=-2:h='min(1920,ih)'";
+  const filters: string[] = [];
+  if (p.hdr && hasFilter("zscale") && hasFilter("tonemap")) {
+    filters.push(
+      "zscale=t=linear:npl=100",
+      "format=gbrpf32le",
+      "zscale=p=bt709",
+      "tonemap=tonemap=hable:desat=0",
+      "zscale=t=bt709:m=bt709:r=tv",
+    );
+  }
+  filters.push(scale, "format=yuv420p");
+  const tmp = output + ".part.mp4";
+  const r = spawnSync(
+    "ffmpeg",
+    [
+      "-y", "-v", "error", "-stats", "-nostdin",
+      "-i", input,
+      "-map", "0:v:0", "-map", "0:a:0",
+      "-vf", filters.join(","),
+      "-r", String(p.fps),
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+      "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+      "-c:a", "aac", "-b:a", "192k",
+      "-movflags", "+faststart",
+      tmp,
+    ],
+    { stdio: "inherit" },
+  );
+  if (r.status !== 0) throw new Error("ffmpeg failed to make the render copy of the video");
+  fs.renameSync(tmp, output);
 };

@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { EPISODES_DIR, PUBLIC_DIR, ROOT, loadConfig, readJson, slugify, writeJson, fmtTime } from "./lib/config";
-import { extractWav, linkOrCopy, probe } from "./lib/media";
+import { extractWav, linkOrCopy, makeProxy, needsProxy, probe } from "./lib/media";
 import { loadLibrary, syncLibraryToPublic } from "./lib/library";
 import { loadTranscript, transcribeWav, transcriptToText, type Transcript } from "./lib/transcribe";
 import { AnalysisSchema, analyseTranscript, type Analysis } from "./lib/analyse";
@@ -70,9 +70,25 @@ export const processInterview = async (args: Args) => {
   const info = probe(input);
   if (!info.hasAudio) throw new Error("The video has no audio track.");
   console.log(`▸ Source ${info.width}×${info.height} @ ${info.fps}fps, ${fmtTime(info.durationSec)}`);
-  const videoRel = `episodes/${slug}/source${path.extname(input).toLowerCase()}`;
   fs.mkdirSync(path.join(PUBLIC_DIR, "episodes", slug), { recursive: true });
-  linkOrCopy(input, path.join(PUBLIC_DIR, videoRel));
+  let videoRel: string;
+  if (needsProxy(info)) {
+    // 4K / HEVC / HDR phone footage is too heavy to render from directly: make a 1080p H.264 copy once.
+    videoRel = `episodes/${slug}/proxy.mp4`;
+    const proxyPath = path.join(PUBLIC_DIR, videoRel);
+    const fresh = fs.existsSync(proxyPath) && fs.statSync(proxyPath).mtimeMs >= fs.statSync(input).mtimeMs;
+    if (args.force || !fresh) {
+      console.log(`▸ Making a 1080p render copy (${info.codec}${info.hdr ? ", HDR" : ""}) — one-off, may take a minute`);
+      makeProxy(input, proxyPath, info);
+    } else {
+      console.log("▸ Render copy (cached)");
+    }
+    const old = path.join(PUBLIC_DIR, "episodes", slug, `source${path.extname(input).toLowerCase()}`);
+    if (fs.existsSync(old)) fs.rmSync(old);
+  } else {
+    videoRel = `episodes/${slug}/source${path.extname(input).toLowerCase()}`;
+    linkOrCopy(input, path.join(PUBLIC_DIR, videoRel));
+  }
   const wav = path.join(dir, "audio.wav");
   if (!cached("audio.wav")) {
     console.log("▸ Extracting audio");
