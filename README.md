@@ -8,7 +8,11 @@ npm run process -- ~/Footage/interview-ep12.mp4
 # → out/interview-ep12/interview-ep12-vertical-9x16.mp4
 ```
 
-Or set it and forget it: run `npm run watch` and drop interviews into `inbox/`.
+Or set it and forget it: **double-click `Winner Stays On.command`** (or run `npm run watch`) and drop
+interviews into `inbox/`. Each one is edited and rendered automatically; on a Mac you get a notification
+and the finished folder opens. Sources move to `inbox/done/` (or `inbox/failed/` with a log).
+
+4K / HEVC / HDR phone footage is handled automatically: a light 1080p copy is made once for rendering.
 
 ## What it does
 
