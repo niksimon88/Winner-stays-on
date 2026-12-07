@@ -68,41 +68,53 @@ const hasFilter = (name: string) => {
 export const needsProxy = (p: Probe) =>
   Math.max(p.width, p.height) > 1920 || p.codec !== "h264" || p.hdr || !/^yuv420p$|^yuvj420p$/.test(p.pixFmt);
 
+export type ExternalAudio = { path: string; offsetSec: number };
+
+/** ffmpeg filter that shifts the separate audio so it lines up with the video. */
+const alignFilter = (offsetSec: number) =>
+  offsetSec >= 0
+    ? `atrim=start=${offsetSec.toFixed(4)},asetpts=PTS-STARTPTS,aresample=48000,apad`
+    : `adelay=${Math.round(-offsetSec * 1000)}:all=1,aresample=48000,apad`;
+
 /**
- * Makes a light 1080p H.264 copy of the interview for rendering (phone footage is often 4K HEVC HDR,
- * which makes the headless browser run out of memory). Constant frame rate, SDR, AAC audio.
+ * Makes the copy of the interview that gets rendered:
+ *  - heavy footage (4K / HEVC / HDR / 10-bit) is converted to a light 1080p H.264 SDR copy
+ *    (otherwise the headless browser runs out of memory), constant frame rate;
+ *  - if a separate audio recording is given, it replaces the camera sound, shifted into sync.
  */
-export const makeProxy = (input: string, output: string, p: Probe) => {
-  const landscape = p.width >= p.height;
-  const scale = landscape ? "scale=w='min(1920,iw)':h=-2" : "scale=w=-2:h='min(1920,ih)'";
-  const filters: string[] = [];
-  if (p.hdr && hasFilter("zscale") && hasFilter("tonemap")) {
-    filters.push(
-      "zscale=t=linear:npl=100",
-      "format=gbrpf32le",
-      "zscale=p=bt709",
-      "tonemap=tonemap=hable:desat=0",
-      "zscale=t=bt709:m=bt709:r=tv",
-    );
-  }
-  filters.push(scale, "format=yuv420p");
-  const tmp = output + ".part.mp4";
-  const r = spawnSync(
-    "ffmpeg",
-    [
-      "-y", "-v", "error", "-stats", "-nostdin",
-      "-i", input,
-      "-map", "0:v:0", "-map", "0:a:0",
+export const makeRenderCopy = (input: string, output: string, p: Probe, audio?: ExternalAudio) => {
+  const reencode = needsProxy(p);
+  const args = ["-y", "-v", "error", "-stats", "-nostdin", "-i", input];
+  if (audio) args.push("-i", audio.path);
+  args.push("-map", "0:v:0", "-map", audio ? "1:a:0" : "0:a:0");
+  if (reencode) {
+    const landscape = p.width >= p.height;
+    const filters: string[] = [];
+    if (p.hdr && hasFilter("zscale") && hasFilter("tonemap")) {
+      filters.push(
+        "zscale=t=linear:npl=100",
+        "format=gbrpf32le",
+        "zscale=p=bt709",
+        "tonemap=tonemap=hable:desat=0",
+        "zscale=t=bt709:m=bt709:r=tv",
+      );
+    }
+    filters.push(landscape ? "scale=w='min(1920,iw)':h=-2" : "scale=w=-2:h='min(1920,ih)'", "format=yuv420p");
+    args.push(
       "-vf", filters.join(","),
       "-r", String(p.fps),
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
       "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-      "-c:a", "aac", "-b:a", "192k",
-      "-movflags", "+faststart",
-      tmp,
-    ],
-    { stdio: "inherit" },
-  );
+    );
+  } else {
+    args.push("-c:v", "copy");
+  }
+  if (audio) args.push("-af", alignFilter(audio.offsetSec), "-shortest");
+  args.push("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output + ".part.mp4");
+  const r = spawnSync("ffmpeg", args, { stdio: "inherit" });
   if (r.status !== 0) throw new Error("ffmpeg failed to make the render copy of the video");
-  fs.renameSync(tmp, output);
+  fs.renameSync(output + ".part.mp4", output);
 };
+
+/** File types accepted as a separate audio recording. */
+export const AUDIO_EXT = /\.(wav|mp3|m4a|aac|aif|aiff|flac|ogg|opus|caf|wma)$/i;

@@ -5,6 +5,7 @@
  *
  * Options
  *   --slug <name>          Episode name (default: from the file name)
+ *   --audio <file>         A separate audio recording (lapel mic, recorder…) to sync and use instead of the camera sound
  *   --transcript <file>    Use an existing transcript JSON instead of running Whisper
  *   --analysis <file>      Use an existing analysis JSON instead of calling Claude
  *   --review               Stop after building episode.json + review.md (no render)
@@ -17,7 +18,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { EPISODES_DIR, PUBLIC_DIR, ROOT, loadConfig, readJson, slugify, writeJson, fmtTime } from "./lib/config";
-import { extractWav, linkOrCopy, makeProxy, needsProxy, probe } from "./lib/media";
+import { extractWav, linkOrCopy, makeRenderCopy, needsProxy, probe } from "./lib/media";
+import { findAudioOffset } from "./lib/sync";
 import { loadLibrary, syncLibraryToPublic } from "./lib/library";
 import { loadTranscript, transcribeWav, transcriptToText, type Transcript } from "./lib/transcribe";
 import { AnalysisSchema, analyseTranscript, type Analysis } from "./lib/analyse";
@@ -30,6 +32,7 @@ import type { Episode, Layout } from "../src/types";
 type Args = {
   input: string;
   slug?: string;
+  audio?: string;
   transcript?: string;
   analysis?: string;
   review: boolean;
@@ -43,6 +46,7 @@ const parseArgs = (argv: string[]): Args => {
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === "--slug") a.slug = argv[++i];
+    else if (v === "--audio") a.audio = argv[++i];
     else if (v === "--transcript") a.transcript = argv[++i];
     else if (v === "--analysis") a.analysis = argv[++i];
     else if (v === "--review") a.review = true;
@@ -52,7 +56,7 @@ const parseArgs = (argv: string[]): Args => {
     else if (!v.startsWith("--")) a.input = v;
     else throw new Error(`Unknown option ${v}`);
   }
-  if (!a.input) throw new Error("Usage: npm run process -- <interview video> [--slug name] [--review]");
+  if (!a.input) throw new Error("Usage: npm run process -- <interview video> [--audio file] [--slug name] [--review]");
   return a;
 };
 
@@ -68,32 +72,81 @@ export const processInterview = async (args: Args) => {
 
   // 1. Media
   const info = probe(input);
-  if (!info.hasAudio) throw new Error("The video has no audio track.");
+  if (!info.hasAudio) {
+    throw new Error(
+      args.audio
+        ? "The video has no sound of its own, so the separate audio can't be synced automatically."
+        : "The video has no audio track.",
+    );
+  }
   console.log(`▸ Source ${info.width}×${info.height} @ ${info.fps}fps, ${fmtTime(info.durationSec)}`);
-  fs.mkdirSync(path.join(PUBLIC_DIR, "episodes", slug), { recursive: true });
-  let videoRel: string;
-  if (needsProxy(info)) {
-    // 4K / HEVC / HDR phone footage is too heavy to render from directly: make a 1080p H.264 copy once.
-    videoRel = `episodes/${slug}/proxy.mp4`;
-    const proxyPath = path.join(PUBLIC_DIR, videoRel);
-    const fresh = fs.existsSync(proxyPath) && fs.statSync(proxyPath).mtimeMs >= fs.statSync(input).mtimeMs;
-    if (args.force || !fresh) {
-      console.log(`▸ Making a 1080p render copy (${info.codec}${info.hdr ? ", HDR" : ""}) — one-off, may take a minute`);
-      makeProxy(input, proxyPath, info);
-    } else {
-      console.log("▸ Render copy (cached)");
-    }
-    const old = path.join(PUBLIC_DIR, "episodes", slug, `source${path.extname(input).toLowerCase()}`);
-    if (fs.existsSync(old)) fs.rmSync(old);
-  } else {
-    videoRel = `episodes/${slug}/source${path.extname(input).toLowerCase()}`;
-    linkOrCopy(input, path.join(PUBLIC_DIR, videoRel));
-  }
+  const pubDir = path.join(PUBLIC_DIR, "episodes", slug);
+  fs.mkdirSync(pubDir, { recursive: true });
   const wav = path.join(dir, "audio.wav");
-  if (!cached("audio.wav")) {
-    console.log("▸ Extracting audio");
-    extractWav(input, wav);
+  const mtime = (f: string) => fs.statSync(f).mtimeMs;
+  let videoRel: string;
+
+  // Separate audio recording: find the offset, then render with it in place of the camera sound.
+  const audioIn = args.audio ? path.resolve(args.audio) : undefined;
+  if (audioIn && !fs.existsSync(audioIn)) throw new Error(`Not found: ${audioIn}`);
+  const syncFile = path.join(dir, "sync.json");
+  const prevSync = fs.existsSync(syncFile) ? readJson<{ key: string }>(syncFile) : { key: "camera" };
+  const syncKey = audioIn ? `${audioIn}|${mtime(audioIn)}|${input}|${mtime(input)}` : "camera";
+  if (syncKey !== prevSync.key) {
+    // The sound changed since last time: transcript, rounds and pauses must be redone from the new audio.
+    for (const f of ["audio.wav", "transcript.json", "analysis.json"]) fs.rmSync(path.join(dir, f), { force: true });
   }
+
+  if (audioIn) {
+    videoRel = `episodes/${slug}/synced.mp4`;
+    const out = path.join(PUBLIC_DIR, videoRel);
+    if (args.force || syncKey !== prevSync.key || !fs.existsSync(out)) {
+      console.log(`▸ Syncing separate audio: ${path.basename(audioIn)}`);
+      const camWav = path.join(dir, "camera-audio.wav");
+      const extWav = path.join(dir, "external-audio.wav");
+      extractWav(input, camWav);
+      extractWav(audioIn, extWav);
+      const sync = findAudioOffset(camWav, extWav);
+      fs.rmSync(camWav, { force: true });
+      fs.rmSync(extWav, { force: true });
+      const where =
+        sync.offsetSec >= 0
+          ? `audio started ${sync.offsetSec.toFixed(2)}s before the camera`
+          : `audio started ${(-sync.offsetSec).toFixed(2)}s after the camera`;
+      console.log(`  ${where} · match strength ${sync.confidence.toFixed(1)}`);
+      if (sync.confidence < 1.3) {
+        console.log("  ⚠ Weak match — check lip sync in the finished video. (Was the camera recording sound too?)");
+      }
+      console.log(`▸ Making the render copy${needsProxy(info) ? " (1080p)" : ""} with the synced audio`);
+      makeRenderCopy(input, out, info, { path: audioIn, offsetSec: sync.offsetSec });
+      writeJson(syncFile, { key: syncKey, ...sync });
+    } else {
+      console.log("▸ Synced audio (cached)");
+    }
+    if (!cached("audio.wav")) extractWav(out, wav);
+  } else {
+    if (needsProxy(info)) {
+      // 4K / HEVC / HDR phone footage is too heavy to render from directly: make a 1080p H.264 copy once.
+      videoRel = `episodes/${slug}/proxy.mp4`;
+      const out = path.join(PUBLIC_DIR, videoRel);
+      if (args.force || !fs.existsSync(out) || mtime(out) < mtime(input) || syncKey !== prevSync.key) {
+        console.log(`▸ Making a 1080p render copy (${info.codec}${info.hdr ? ", HDR" : ""}) — one-off, may take a minute`);
+        makeRenderCopy(input, out, info);
+      } else {
+        console.log("▸ Render copy (cached)");
+      }
+    } else {
+      videoRel = `episodes/${slug}/source${path.extname(input).toLowerCase()}`;
+      linkOrCopy(input, path.join(PUBLIC_DIR, videoRel));
+    }
+    writeJson(syncFile, { key: syncKey });
+    if (!cached("audio.wav")) {
+      console.log("▸ Extracting audio");
+      extractWav(input, wav);
+    }
+  }
+  // Remove render copies from earlier runs that this run no longer uses.
+  for (const f of fs.readdirSync(pubDir)) if (`episodes/${slug}/${f}` !== videoRel) fs.rmSync(path.join(pubDir, f), { force: true });
 
   // 2. Player library
   const library = loadLibrary(cfg);

@@ -10,6 +10,7 @@ clear
 echo "🏉  Winner Stays On — automatic editor"
 echo
 echo "  1. Drop interview videos into the inbox folder (it just opened)."
+echo "     Separate audio? Drop it in too, with the same name as the video."
 echo "  2. Each one is transcribed, edited and rendered in 16:9 and 9:16."
 echo "  3. When a video is ready you'll get a notification and the folder opens."
 echo

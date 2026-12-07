@@ -12,6 +12,12 @@ Or set it and forget it: **double-click `Winner Stays On.command`** (or run `npm
 interviews into `inbox/`. Each one is edited and rendered automatically; on a Mac you get a notification
 and the finished folder opens. Sources move to `inbox/done/` (or `inbox/failed/` with a log).
 
+**Separate audio (lapel mic, Zoom recorder…)?** Add `--audio recording.wav`, or drop the audio file into
+`inbox/` with the same name as the video (if only one video and one audio file are in the inbox, they're
+paired anyway). It's synced to the camera's own sound automatically (to within a few milliseconds) and
+used instead of it — for the transcript, the pause removal and the finished video. The camera must
+record sound too, so there's something to sync against.
+
 4K / HEVC / HDR phone footage is handled automatically: a light 1080p copy is made once for rendering.
 
 ## What it does
@@ -67,7 +73,7 @@ npm run render -- <slug>                     # render both formats
 npm run render -- <slug> --only 9x16         # or just one
 ```
 
-Other options: `--slug name`, `--transcript file.json` (skip Whisper), `--analysis file.json` (skip Claude), `--force` (redo every step).
+Other options: `--audio file` (separate audio recording), `--slug name`, `--transcript file.json` (skip Whisper), `--analysis file.json` (skip Claude), `--force` (redo every step).
 
 ## The template (change once, applies to every episode)
 
