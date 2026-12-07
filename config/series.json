@@ -27,6 +27,10 @@
     "punchInScale": 1.06
   },
 
+  "reveal": {
+    "delaySec": 0.8
+  },
+
   "branding": {
     "fontFamily": "Inter",
     "fontFile": null,

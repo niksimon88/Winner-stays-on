@@ -25,6 +25,8 @@ export type SeriesConfig = {
     punchInOnCuts: boolean;
     punchInScale: number;
   };
+  /** How long after the interviewee starts committing to a choice the winner is revealed. */
+  reveal?: { delaySec: number };
   branding: import("../../src/types").Branding;
   sfx: import("../../src/types").SfxConfig;
   formats: {

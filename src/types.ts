@@ -68,6 +68,8 @@ export type Episode = {
   audioFadeFrames: number;
   punchInOnCuts: boolean;
   punchInScale: number;
+  /** Seconds (in the edited video) between decisionAt and the winner reveal. */
+  revealDelaySec?: number;
   /** Horizontal focus point (0–1) used when cropping 16:9 footage to 9:16. */
   portraitFocusX: number;
 };

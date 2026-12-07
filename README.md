@@ -81,6 +81,7 @@ Other options: `--audio file` (separate audio recording), `--slug name`, `--tran
 
 - **branding**: colours (winner green `#22C55E`), font (`fontFile` → a file in `public/fonts/`), toggles for the intro, outro, round labels and streaks
 - **pauses**: how aggressive pause removal is (`maxPauseSec`, `keepPauseSec`, `dramaticPauseSec`, punch-in)
+- **reveal.delaySec**: how long after the interviewee starts giving their answer the winner turns green (default 0.8 s). Raise it if the graphic gives the answer away early, lower it if it lags. Changing it only needs `npm run render -- <slug>`, not a re-process.
 - **sfx**: volume and which file plays for each event
 - **formats**: sizes, and `focusX` for where to crop 16:9 footage to 9:16 (0.5 = centre)
 - **transcription / analysis**: Whisper model and Claude model

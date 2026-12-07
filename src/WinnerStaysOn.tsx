@@ -49,13 +49,13 @@ export const WinnerStaysOn: React.FC<CompositionProps> = ({ episode, layout }) =
       const introF = sourceToOutputFrame(r.introAt, segs, fps);
       const nextIntro = i + 1 < sorted.length ? sourceToOutputFrame(sorted[i + 1].introAt, segs, fps) : total;
       const endF = Math.max(introF + 1, nextIntro);
-      let decisionF = sourceToOutputFrame(r.decisionAt, segs, fps);
+      let decisionF = sourceToOutputFrame(r.decisionAt, segs, fps) + Math.round((episode.revealDelaySec ?? 0) * fps);
       decisionF = Math.min(Math.max(decisionF, introF + Math.round(fps * 0.8)), endF - 1);
       const championStreak = i === 0 ? 0 : streak;
       streak = r.winner === "champion" ? championStreak + 1 : 1;
       return { round: r, introF, endF, decisionF, championStreak, winnerStreak: streak, championSide };
     });
-  }, [episode.rounds, segs, fps, total]);
+  }, [episode.rounds, episode.revealDelaySec, segs, fps, total]);
 
   const last = rounds[rounds.length - 1];
   const outroFrom = last ? Math.max(last.decisionF + fps * 2, total - fps * 4) : total;

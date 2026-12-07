@@ -218,6 +218,7 @@ export const processInterview = async (args: Args) => {
     punchInOnCuts: cfg.pauses.punchInOnCuts,
     punchInScale: cfg.pauses.punchInScale,
     portraitFocusX: cfg.formats.portrait.focusX,
+    revealDelaySec: cfg.reveal?.delaySec ?? 0.8,
   };
   writeJson(path.join(dir, "episode.json"), episode);
   const review = reviewMarkdown({
