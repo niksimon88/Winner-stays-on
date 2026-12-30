@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { libraryPath, slugify, writeJson, type SeriesConfig } from "./config";
@@ -172,4 +173,47 @@ export const creditsText = (cfg: SeriesConfig, imageFiles: string[]): string | n
     .filter((p) => p.credit && imageFiles.includes(p.image))
     .map((p) => `${p.name}: photo by ${p.credit!.author}, ${p.credit!.licence}, via Wikimedia Commons (${p.credit!.source})`);
   return lines.length ? `Photo credits\n${lines.join("\n")}\n` : null;
+};
+
+const VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv)$/i;
+
+/** "12.5", "0:12" or "1:02.5" → seconds. */
+const parseTime = (t: string) => t.split(":").reduce((acc, part) => acc * 60 + Number(part), 0);
+
+/**
+ * Add your own photo of a player: an image, a screenshot, or a still taken from a video
+ * (e.g. one of your TikToks) at a given time. Replaces any photo they already had.
+ */
+export const addOwnPhoto = (cfg: SeriesConfig, name: string, file: string, at?: string) => {
+  if (!fs.existsSync(file)) throw new Error(`Can't find ${file}`);
+  const dir = libraryPath(cfg);
+  fs.mkdirSync(dir, { recursive: true });
+  const manifest = readManifest(dir);
+  const image = `${slugify(name)}.jpg`;
+  const out = path.join(dir, image);
+  const tmp = path.join(dir, `.${image}.part.jpg`);
+  const isVideo = VIDEO_EXT.test(file);
+  const args = ["-y", "-v", "error"];
+  if (isVideo) args.push("-ss", String(at ? parseTime(at) : 1));
+  // Scale down big images, keep the colours right, write a good-quality JPEG.
+  args.push("-i", file, "-frames:v", "1", "-vf", "scale='min(1200,iw)':-2", "-q:v", "2", tmp);
+  let r = spawnSync("ffmpeg", args, { stdio: "inherit" });
+  if (r.status !== 0 && process.platform === "darwin" && !isVideo) {
+    // HEIC and other formats ffmpeg can't read: let macOS convert them.
+    r = spawnSync("sips", ["-s", "format", "jpeg", "-Z", "1200", file, "--out", tmp], { stdio: "ignore" });
+  }
+  if (r.status !== 0 || !fs.existsSync(tmp)) throw new Error(`Couldn't read a picture from ${file}`);
+  // Remove the player's old photo (e.g. one downloaded from Wikipedia).
+  for (const p of manifest.players.filter((p) => norm(p.name) === norm(name))) {
+    if (p.image !== image) fs.rmSync(path.join(dir, p.image), { force: true });
+  }
+  for (const f of fs.readdirSync(dir)) {
+    if (f !== image && !f.startsWith(".") && norm(path.basename(f, path.extname(f))) === norm(name)) fs.rmSync(path.join(dir, f), { force: true });
+  }
+  fs.renameSync(tmp, out);
+  const old = manifest.players.find((p) => norm(p.name) === norm(name));
+  manifest.players = manifest.players.filter((p) => norm(p.name) !== norm(name));
+  manifest.players.push({ ...(old ?? {}), name, image, credit: undefined });
+  writeJson(path.join(dir, "players.json"), manifest);
+  console.log(`  ✓ ${name}: saved library/players/${image}${isVideo ? ` (still at ${at ?? "0:01"})` : ""}`);
 };

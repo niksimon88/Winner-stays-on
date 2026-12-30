@@ -78,7 +78,14 @@ those licences require the photographer to be credited.
 npm run library -- --fetch "Ben Youngs" "Owen Farrell"   # add photos for players by hand
 ```
 
-Don't like a downloaded photo? Replace the file in `library/players/` with your own (same file name).
+**Your own photos, screenshots and TikToks**: save the picture or video to your Mac, then:
+
+```bash
+npm run library -- --add "Ben Youngs" ~/Downloads/photo.jpg               # a photo or screenshot
+npm run library -- --add "Ben Youngs" ~/Downloads/my-tiktok.mp4 --at 0:12  # a still from a video, 12 s in
+```
+
+That becomes the player's photo for every future episode, replacing any Wikipedia one.
 To switch the downloading off, set `"photos": { "fetchMissing": false }` in `config/series.json`.
 
 A player with no photo at all gets an initials card and a ⚠ in the review report. Use `--strict` to make

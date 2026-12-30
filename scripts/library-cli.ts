@@ -4,12 +4,22 @@
  *   npm run library -- --init               write players.json from the image files (keeps existing entries)
  *   npm run library -- --fetch "Ben Youngs" "Owen Farrell"
  *                                           add freely licensed Wikipedia photos for these players
+ *   npm run library -- --add "Ben Youngs" photo.jpg
+ *   npm run library -- --add "Ben Youngs" my-tiktok.mp4 --at 0:12
+ *                                           use your own photo, screenshot or a still from a video
  */
 import fs from "node:fs";
 import path from "node:path";
 import { libraryPath, loadConfig, writeJson } from "./lib/config";
 import { loadLibrary } from "./lib/library";
-import { fetchMissingPhotos } from "./lib/photos";
+import { addOwnPhoto, fetchMissingPhotos } from "./lib/photos";
+
+const fail = (e: unknown) => {
+  console.error(`\n✗ ${(e as Error).message ?? e}`);
+  process.exit(1);
+};
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);
 
 const cfg = loadConfig();
 const dir = libraryPath(cfg);
@@ -18,6 +28,13 @@ if (fetchAt >= 0) {
   const names = process.argv.slice(fetchAt + 1).filter((a) => !a.startsWith("--"));
   if (!names.length) throw new Error('Usage: npm run library -- --fetch "Player Name" ["Another Player"]');
   await fetchMissingPhotos(cfg, names);
+}
+const addAt = process.argv.indexOf("--add");
+if (addAt >= 0) {
+  const [name, file] = process.argv.slice(addAt + 1, addAt + 3);
+  if (!name || !file || file.startsWith("--")) throw new Error('Usage: npm run library -- --add "Player Name" <photo or video> [--at 0:12]');
+  const atIdx = process.argv.indexOf("--at");
+  addOwnPhoto(cfg, name, file, atIdx >= 0 ? process.argv[atIdx + 1] : undefined);
 }
 const players = loadLibrary(cfg);
 if (process.argv.includes("--init")) {
