@@ -48,7 +48,8 @@
     "showIntroSting": true,
     "showOutro": true,
     "showRoundLabel": true,
-    "showStreak": true
+    "showStreak": false,
+    "showResultTag": false
   },
 
   "sfx": {
@@ -59,6 +60,11 @@
     "winner": "sfx/win-chime.wav",
     "loserExit": "sfx/whoosh-out.wav",
     "round": "sfx/tick.wav"
+  },
+
+  "voice": {
+    "enhance": true,
+    "loudnessLufs": -14
   },
 
   "formats": {

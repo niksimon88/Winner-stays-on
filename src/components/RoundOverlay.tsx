@@ -149,7 +149,7 @@ export const RoundOverlay: React.FC<Props> = ({
           opacity={champOpacity}
           win={Math.max(carry, champWins ? winAmt : 0)}
           scale={champWins ? bump : 1}
-          tag={champWins && d >= 0 ? "STAYS ON" : null}
+          tag={branding.showResultTag && champWins && d >= 0 ? "STAYS ON" : null}
           tagOpacity={tagFade}
           streak={branding.showStreak ? (champWins && d >= 0 ? winnerStreak : championStreak) : 0}
         />
@@ -165,7 +165,7 @@ export const RoundOverlay: React.FC<Props> = ({
           opacity={chalOpacity}
           win={!champWins ? winAmt : 0}
           scale={!champWins ? bump : 1}
-          tag={!champWins && d >= 0 ? "NEW CHAMPION" : null}
+          tag={branding.showResultTag && !champWins && d >= 0 ? "NEW CHAMPION" : null}
           tagOpacity={tagFade}
           streak={branding.showStreak && !champWins && d >= 0 ? winnerStreak : 0}
         />

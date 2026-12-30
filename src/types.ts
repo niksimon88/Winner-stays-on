@@ -39,6 +39,8 @@ export type Branding = {
   showOutro: boolean;
   showRoundLabel: boolean;
   showStreak: boolean;
+  /** "STAYS ON" / "NEW CHAMPION" tag above the winner. */
+  showResultTag?: boolean;
 };
 
 export type SfxConfig = {

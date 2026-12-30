@@ -3,8 +3,37 @@ import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import { OUT_DIR, PUBLIC_DIR, ROOT, loadConfig, readJson, EPISODES_DIR } from "./config";
+import { spawnSync } from "node:child_process";
 import { linkOrCopy } from "./media";
 import type { CompositionProps, Episode, Layout } from "../../src/types";
+
+/**
+ * Voice clean-up on the finished video (picture untouched): remove rumble, light noise
+ * reduction, a little presence, gentle compression to even out loud and quiet words,
+ * then loudness to the level YouTube / TikTok play at.
+ */
+const enhanceVoice = (file: string, lufs: number) => {
+  const tmp = file.replace(/\.mp4$/, ".voice.mp4");
+  const af = [
+    "highpass=f=80",
+    "afftdn=nr=10:nf=-40",
+    "equalizer=f=3000:t=q:w=1:g=2",
+    "acompressor=threshold=0.1:ratio=3:attack=5:release=150:makeup=1.5",
+    `loudnorm=I=${lufs}:TP=-1.5:LRA=9`,
+    "aresample=48000",
+  ].join(",");
+  const r = spawnSync(
+    "ffmpeg",
+    ["-y", "-v", "error", "-i", file, "-map", "0", "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp],
+    { stdio: "inherit" },
+  );
+  if (r.status !== 0) {
+    console.log("  ⚠ voice enhancement failed, keeping the original sound");
+    fs.rmSync(tmp, { force: true });
+    return;
+  }
+  fs.renameSync(tmp, file);
+};
 
 /**
  * Stage a minimal public folder (hard links, so no extra disk) containing just this
@@ -77,6 +106,7 @@ export const renderEpisode = async (slug: string, only?: Layout[]) => {
       },
     });
     process.stdout.write("\n");
+    if (cfg.voice?.enhance !== false) enhanceVoice(outputLocation, cfg.voice?.loudnessLufs ?? -14);
     console.log(`  ✓ ${path.relative(ROOT, outputLocation)}`);
     outputs.push(outputLocation);
   }

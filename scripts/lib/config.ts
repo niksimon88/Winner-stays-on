@@ -39,6 +39,8 @@ export type SeriesConfig = {
     landscape: { enabled: boolean; width: number; height: number; suffix: string };
     portrait: { enabled: boolean; width: number; height: number; suffix: string; focusX: number };
   };
+  /** Clean up and boost the voice in the finished video. */
+  voice?: { enhance: boolean; loudnessLufs: number };
   render: { codec: "h264" | "h265"; crf: number; concurrency: number | null };
 };
 
