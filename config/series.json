@@ -55,7 +55,7 @@
 
   "sfx": {
     "enabled": true,
-    "volume": 0.35,
+    "volume": 0.25,
     "enter": "sfx/whoosh-in.wav",
     "vs": "sfx/pop.wav",
     "winner": "sfx/win-chime.wav",

@@ -62,7 +62,10 @@ export const WinnerStaysOn: React.FC<CompositionProps> = ({ episode, layout }) =
 
   const cues: { frame: number; src: string; volume: number }[] = [];
   if (sfx.enabled) {
-    const v = sfx.volume;
+    // Effects are full-level samples; a quiet recording would be buried under them, so scale
+    // them to the voice (reference: a voice at -16 LUFS plays effects at the set volume).
+    const voiceGain = episode.voiceLufs ? Math.min(1, Math.max(0.03, Math.pow(10, (episode.voiceLufs + 16) / 20))) : 1;
+    const v = sfx.volume * voiceGain;
     if (brand.showIntroSting) cues.push({ frame: 0, src: sfx.enter, volume: v * 0.8 });
     for (const r of rounds) {
       cues.push({ frame: r.introF, src: sfx.enter, volume: v });

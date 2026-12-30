@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 /**
  * One command, raw interview in → both finished videos out.
  *
@@ -244,6 +245,7 @@ export const processInterview = async (args: Args) => {
     punchInScale: cfg.pauses.punchInScale,
     portraitFocusX: cfg.formats.portrait.focusX,
     revealDelaySec: cfg.reveal?.delaySec ?? 0.8,
+    voiceLufs: measureLufs(wav),
   };
   writeJson(path.join(dir, "episode.json"), episode);
   const used = rounds.flatMap((r) => [r.champion.image, r.challenger.image]).filter(Boolean).map((i) => i!.replace(/^library\//, ""));
@@ -299,4 +301,11 @@ function firstQuestionStart(silences: { start: number; end: number }[], introAt:
   const before = silences.filter((s) => s.end <= introAt + 0.05 && s.end >= introAt - 2.5);
   const start = before.length ? before[before.length - 1].end : introAt - 0.25;
   return Math.max(0, start - Math.max(leadIn, 0.3));
+}
+
+/** Integrated loudness of a recording, in LUFS. */
+function measureLufs(file: string): number | undefined {
+  const r = spawnSync("ffmpeg", ["-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
+  const m = [...(r.stderr ?? "").matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop();
+  return m ? Number(m[1]) : undefined;
 }

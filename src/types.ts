@@ -72,6 +72,8 @@ export type Episode = {
   punchInScale: number;
   /** Seconds (in the edited video) between decisionAt and the winner reveal. */
   revealDelaySec?: number;
+  /** Loudness of the interview voice (LUFS); sound effects are scaled to sit under it. */
+  voiceLufs?: number;
   /** Horizontal focus point (0–1) used when cropping 16:9 footage to 9:16. */
   portraitFocusX: number;
 };
