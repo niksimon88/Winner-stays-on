@@ -8,3 +8,5 @@ inbox/*
 !inbox/.gitkeep
 .whisper/
 .env
+library/players/*
+!library/players/.gitkeep
