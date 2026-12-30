@@ -100,8 +100,15 @@ export const matchPlayer = (players: LibraryPlayer[], id: string | null, spoken:
   if (!n) return null;
   const exact = players.find((p) => norm(p.name) === n || p.aliases.some((a) => norm(a) === n));
   if (exact) return exact;
-  const surname = n.split(" ").pop()!;
-  const bySurname = players.filter((p) => norm(p.name).split(" ").pop() === surname);
+  const parts = n.split(" ");
+  const surname = parts.pop()!;
+  // Surname-only match, but a spoken first name must agree (Conrad Smith is not Aaron Smith).
+  const first = parts[0];
+  const bySurname = players.filter((p) => {
+    const pp = norm(p.name).split(" ");
+    if (pp[pp.length - 1] !== surname) return false;
+    return !first || pp.length < 2 || pp[0] === first || (first.length === 1 && pp[0][0] === first);
+  });
   return bySurname.length === 1 ? bySurname[0] : null;
 };
 
