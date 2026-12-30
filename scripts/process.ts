@@ -211,6 +211,8 @@ export const processInterview = async (args: Args) => {
     words: transcript.words,
     dramaticTimes: rounds.map((r) => r.decisionAt),
     cfg: cfg.pauses,
+    // Chat before the first matchup ("is it recording?") is cut so the video starts on round 1.
+    startAt: cfg.pauses.startAtFirstRound !== false ? Math.max(0, rounds[0].introAt - cfg.pauses.leadInSec) : undefined,
   });
   console.log(
     `  silence threshold ${thresholdDb.toFixed(1)} dBFS · ${plan.cuts} cuts · ${plan.removedSec.toFixed(1)}s removed`,

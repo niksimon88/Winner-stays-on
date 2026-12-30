@@ -22,6 +22,8 @@ export type SeriesConfig = {
     leadInSec: number;
     /** First N seconds of the edit use the tighter "opening" pause lengths below. */
     openingSec?: number;
+    /** Cut everything before the first matchup (default true). */
+    startAtFirstRound?: boolean;
     openingKeepPauseSec?: number;
     openingDramaticPauseSec?: number;
     tailSec: number;

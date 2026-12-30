@@ -101,6 +101,8 @@ export type PausePlan = { segments: Segment[]; removedSec: number; cuts: number 
 
 export const planCuts = (opts: {
   durationSec: number;
+  /** Start the edit here instead of at the first word (e.g. just before round 1). */
+  startAt?: number;
   silences: Silence[];
   words: Word[];
   /** Times where a longer, dramatic pause should be kept (e.g. just before a decision). */
@@ -112,7 +114,7 @@ export const planCuts = (opts: {
   // Trim dead air before the first word and after the last.
   const firstWord = words.length ? words[0].start : 0;
   const lastWord = words.length ? words[words.length - 1].end : durationSec;
-  const regionStart = Math.max(0, firstWord - cfg.leadInSec);
+  const regionStart = Math.max(0, opts.startAt ?? firstWord - cfg.leadInSec);
   const regionEnd = Math.min(durationSec, lastWord + cfg.tailSec);
 
   const removals: Segment[] = [];

@@ -62,6 +62,8 @@ export const renderEpisode = async (slug: string, only?: Layout[]) => {
   const episode = readJson<Episode>(path.join(EPISODES_DIR, slug, "episode.json"));
   // Always use the current setting, so changing it only needs a re-render.
   episode.revealDelaySec = cfg.reveal?.delaySec ?? episode.revealDelaySec ?? 0.8;
+  episode.branding = { ...episode.branding, ...cfg.branding };
+  episode.sfx = { ...episode.sfx, ...cfg.sfx };
   const publicDir = stagePublic(episode);
 
   console.log("▸ Bundling template…");

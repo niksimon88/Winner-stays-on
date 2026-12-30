@@ -108,7 +108,7 @@ export const matchPlayer = (players: LibraryPlayer[], id: string | null, spoken:
 export const toPlayerRef = (lib: LibraryPlayer | null, spoken: string): PlayerRef =>
   lib
     ? { id: lib.id, name: lib.name, subtitle: lib.subtitle, image: `library/${lib.image}` }
-    : { id: null, name: titleCase(spoken), subtitle: null, image: null };
+    : { id: null, name: /[A-Z]/.test(spoken) ? spoken.trim() : titleCase(spoken), subtitle: null, image: null };
 
 /** Searchable name tokens (surnames, aliases) used to snap times to the spoken name. */
 export const nameTokens = (p: { name: string; aliases?: string[] }) => {

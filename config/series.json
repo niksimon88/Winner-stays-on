@@ -21,6 +21,7 @@
     "keepPauseSec": 0.3,
     "dramaticPauseSec": 0.9,
     "leadInSec": 0.15,
+    "startAtFirstRound": true,
     "openingSec": 10,
     "openingKeepPauseSec": 0.15,
     "openingDramaticPauseSec": 0.4,
