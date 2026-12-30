@@ -44,6 +44,15 @@ npm run setup                          # builds whisper.cpp + downloads the spee
 export ANTHROPIC_API_KEY=sk-ant-...    # for round detection (or log in with `ant auth login`)
 ```
 
+## Updating
+
+```bash
+npm run update
+```
+
+Downloads the latest version from GitHub. Your settings (`config/series.json`), photo library, episodes and
+inbox are kept; new settings are added with their default values.
+
 ## Your player library
 
 Put approved photos in `library/players/`. Any image is picked up automatically by its file name

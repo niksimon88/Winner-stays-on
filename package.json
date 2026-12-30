@@ -11,6 +11,7 @@
     "watch": "tsx scripts/watch.ts",
     "library": "tsx scripts/library-cli.ts",
     "setup": "tsx scripts/setup.ts",
+    "update": "tsx scripts/update.ts",
     "sfx": "tsx scripts/make-sfx.ts",
     "typecheck": "tsc --noEmit"
   },
