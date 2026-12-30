@@ -34,6 +34,8 @@ type Args = {
   input: string;
   slug?: string;
   audio?: string;
+  /** Seconds the separate audio started before the camera (skips automatic syncing). */
+  audioOffset?: number;
   transcript?: string;
   analysis?: string;
   review: boolean;
@@ -48,6 +50,7 @@ const parseArgs = (argv: string[]): Args => {
     const v = argv[i];
     if (v === "--slug") a.slug = argv[++i];
     else if (v === "--audio") a.audio = argv[++i];
+    else if (v === "--audio-offset") a.audioOffset = Number(argv[++i]);
     else if (v === "--transcript") a.transcript = argv[++i];
     else if (v === "--analysis") a.analysis = argv[++i];
     else if (v === "--review") a.review = true;
@@ -92,7 +95,7 @@ export const processInterview = async (args: Args) => {
   if (audioIn && !fs.existsSync(audioIn)) throw new Error(`Not found: ${audioIn}`);
   const syncFile = path.join(dir, "sync.json");
   const prevSync = fs.existsSync(syncFile) ? readJson<{ key: string }>(syncFile) : { key: "camera" };
-  const syncKey = audioIn ? `${audioIn}|${mtime(audioIn)}|${input}|${mtime(input)}` : "camera";
+  const syncKey = audioIn ? `${audioIn}|${mtime(audioIn)}|${input}|${mtime(input)}|${args.audioOffset ?? "auto"}` : "camera";
   if (syncKey !== prevSync.key) {
     // The sound changed since last time: transcript, rounds and pauses must be redone from the new audio.
     for (const f of ["audio.wav", "transcript.json", "analysis.json"]) fs.rmSync(path.join(dir, f), { force: true });
@@ -103,20 +106,25 @@ export const processInterview = async (args: Args) => {
     const out = path.join(PUBLIC_DIR, videoRel);
     if (args.force || syncKey !== prevSync.key || !fs.existsSync(out)) {
       console.log(`▸ Syncing separate audio: ${path.basename(audioIn)}`);
-      const camWav = path.join(dir, "camera-audio.wav");
-      const extWav = path.join(dir, "external-audio.wav");
-      extractWav(input, camWav);
-      extractWav(audioIn, extWav);
-      const sync = findAudioOffset(camWav, extWav);
-      fs.rmSync(camWav, { force: true });
-      fs.rmSync(extWav, { force: true });
+      let sync: { offsetSec: number; confidence: number };
+      if (args.audioOffset !== undefined && Number.isFinite(args.audioOffset)) {
+        sync = { offsetSec: args.audioOffset, confidence: 99 };
+      } else {
+        const camWav = path.join(dir, "camera-audio.wav");
+        const extWav = path.join(dir, "external-audio.wav");
+        extractWav(input, camWav);
+        extractWav(audioIn, extWav);
+        sync = findAudioOffset(camWav, extWav);
+        fs.rmSync(camWav, { force: true });
+        fs.rmSync(extWav, { force: true });
+      }
       const where =
         sync.offsetSec >= 0
           ? `audio started ${sync.offsetSec.toFixed(2)}s before the camera`
           : `audio started ${(-sync.offsetSec).toFixed(2)}s after the camera`;
       console.log(`  ${where} · match strength ${sync.confidence.toFixed(1)}`);
       if (sync.confidence < 1.3) {
-        console.log("  ⚠ Weak match — check lip sync in the finished video. (Was the camera recording sound too?)");
+        console.log("  ⚠ Weak match — check lip sync in the finished video. If it is out, pass the right offset with --audio-offset <seconds>.");
       }
       console.log(`▸ Making the render copy${needsProxy(info) ? " (1080p)" : ""} with the synced audio`);
       makeRenderCopy(input, out, info, { path: audioIn, offsetSec: sync.offsetSec });
@@ -212,7 +220,7 @@ export const processInterview = async (args: Args) => {
     dramaticTimes: rounds.map((r) => r.decisionAt),
     cfg: cfg.pauses,
     // Chat before the first matchup ("is it recording?") is cut so the video starts on round 1.
-    startAt: cfg.pauses.startAtFirstRound !== false ? Math.max(0, rounds[0].introAt - cfg.pauses.leadInSec) : undefined,
+    startAt: cfg.pauses.startAtFirstRound !== false ? firstQuestionStart(silences, rounds[0].introAt, cfg.pauses.leadInSec) : undefined,
   });
   console.log(
     `  silence threshold ${thresholdDb.toFixed(1)} dBFS · ${plan.cuts} cuts · ${plan.removedSec.toFixed(1)}s removed`,
@@ -282,3 +290,13 @@ if (isMain) {
 }
 
 export { parseArgs };
+
+/**
+ * Where the first question begins: the end of the last silence before the first round's
+ * intro (so the opening words of the question are never clipped), else a safe margin before it.
+ */
+function firstQuestionStart(silences: { start: number; end: number }[], introAt: number, leadIn: number) {
+  const before = silences.filter((s) => s.end <= introAt + 0.05 && s.end >= introAt - 2.5);
+  const start = before.length ? before[before.length - 1].end : introAt - 0.25;
+  return Math.max(0, start - Math.max(leadIn, 0.3));
+}

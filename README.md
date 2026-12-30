@@ -103,7 +103,7 @@ npm run render -- <slug>                     # render both formats
 npm run render -- <slug> --only 9x16         # or just one
 ```
 
-Other options: `--audio file` (separate audio recording), `--slug name`, `--transcript file.json` (skip Whisper), `--analysis file.json` (skip Claude), `--force` (redo every step).
+Other options: `--audio file` (separate audio recording), `--audio-offset seconds` (set the audio sync by hand if the automatic match is wrong), `--slug name`, `--transcript file.json` (skip Whisper), `--analysis file.json` (skip Claude), `--force` (redo every step).
 
 ## The template (change once, applies to every episode)
 
