@@ -58,8 +58,22 @@ npm run library               # list what will be matched
 { "name": "Jonny Wilkinson", "aliases": ["Wilko"], "subtitle": "England · Fly-half", "image": "jonny-wilkinson.jpg" }
 ```
 
-Only these photos are ever used; nothing is downloaded. A player with no photo gets an initials card and
-a ⚠ in the review report. Use `--strict` to make that stop the render instead.
+Only photos in this folder are ever used. **Missing players are filled in automatically from Wikipedia**:
+when an interview names someone who isn't in the library, the editor downloads the photo from their
+Wikipedia article, but only if it is freely licensed (Creative Commons BY / BY-SA, CC0 or public domain) on
+Wikimedia Commons. It saves the photo into `library/players/` with its author and licence, so it's reused next time.
+Every episode gets `episodes/<slug>/photo-credits.txt`. **Paste it into the video description**, because
+those licences require the photographer to be credited.
+
+```bash
+npm run library -- --fetch "Ben Youngs" "Owen Farrell"   # add photos for players by hand
+```
+
+Don't like a downloaded photo? Replace the file in `library/players/` with your own (same file name).
+To switch the downloading off, set `"photos": { "fetchMissing": false }` in `config/series.json`.
+
+A player with no photo at all gets an initials card and a ⚠ in the review report. Use `--strict` to make
+that stop the render instead.
 
 ## Checking and fixing an episode
 
@@ -81,6 +95,7 @@ Other options: `--audio file` (separate audio recording), `--slug name`, `--tran
 
 - **branding**: colours (winner green `#22C55E`), font (`fontFile` → a file in `public/fonts/`), toggles for the intro, outro, round labels and streaks
 - **pauses**: how aggressive pause removal is (`maxPauseSec`, `keepPauseSec`, `dramaticPauseSec`, punch-in)
+- **photos.fetchMissing**: download freely licensed Wikipedia photos for players not in the library (default on)
 - **reveal.delaySec**: how long after the interviewee starts giving their answer the winner turns green (default 0.8 s). Raise it if the graphic gives the answer away early, lower it if it lags. Changing it only needs `npm run render -- <slug>`, not a re-process.
 - **sfx**: volume and which file plays for each event
 - **formats**: sizes, and `focusX` for where to crop 16:9 footage to 9:16 (0.5 = centre)

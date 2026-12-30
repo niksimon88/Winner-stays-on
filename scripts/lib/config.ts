@@ -25,6 +25,8 @@ export type SeriesConfig = {
     punchInOnCuts: boolean;
     punchInScale: number;
   };
+  /** Download freely licensed photos from Wikipedia for players not in the library. */
+  photos?: { fetchMissing: boolean };
   /** How long after the interviewee starts committing to a choice the winner is revealed. */
   reveal?: { delaySec: number };
   branding: import("../../src/types").Branding;

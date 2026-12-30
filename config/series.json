@@ -27,6 +27,10 @@
     "punchInScale": 1.06
   },
 
+  "photos": {
+    "fetchMissing": true
+  },
+
   "reveal": {
     "delaySec": 0.8
   },

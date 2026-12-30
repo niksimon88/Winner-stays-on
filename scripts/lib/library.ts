@@ -10,7 +10,8 @@ import type { PlayerRef } from "../../src/types";
  *     players.json          ← optional manifest (names, aliases, subtitles)
  *     jonny-wilkinson.jpg   ← any image dropped in here is picked up automatically
  *
- * Only images in this folder are ever used. Nothing is downloaded.
+ * Only images in this folder are ever used. Missing players can be filled in automatically
+ * with freely licensed Wikipedia photos (see photos.ts; turn off with photos.fetchMissing).
  */
 
 export type LibraryPlayer = {

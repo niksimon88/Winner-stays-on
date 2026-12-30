@@ -20,7 +20,8 @@ import path from "node:path";
 import { EPISODES_DIR, PUBLIC_DIR, ROOT, loadConfig, readJson, slugify, writeJson, fmtTime } from "./lib/config";
 import { extractWav, linkOrCopy, makeRenderCopy, needsProxy, probe } from "./lib/media";
 import { findAudioOffset } from "./lib/sync";
-import { loadLibrary, syncLibraryToPublic } from "./lib/library";
+import { loadLibrary, matchPlayer, syncLibraryToPublic } from "./lib/library";
+import { creditsText, fetchMissingPhotos } from "./lib/photos";
 import { loadTranscript, transcribeWav, transcriptToText, type Transcript } from "./lib/transcribe";
 import { AnalysisSchema, analyseTranscript, type Analysis } from "./lib/analyse";
 import { findSilences, loudnessProfile, planCuts } from "./lib/pauses";
@@ -149,7 +150,7 @@ export const processInterview = async (args: Args) => {
   for (const f of fs.readdirSync(pubDir)) if (`episodes/${slug}/${f}` !== videoRel) fs.rmSync(path.join(pubDir, f), { force: true });
 
   // 2. Player library
-  const library = loadLibrary(cfg);
+  let library = loadLibrary(cfg);
   syncLibraryToPublic(cfg, library);
   console.log(`▸ Player library: ${library.length} approved players`);
   ensureSfx();
@@ -182,6 +183,20 @@ export const processInterview = async (args: Args) => {
     console.log(`▸ Identifying rounds with ${cfg.analysis.model}`);
     analysis = await analyseTranscript(cfg, transcript, library);
     writeJson(path.join(dir, "analysis.json"), analysis);
+  }
+  // Players with no photo yet: look for a freely licensed one on Wikipedia.
+  if (cfg.photos?.fetchMissing !== false) {
+    const missing = analysis.rounds
+      .flatMap((r) => [r.champion, r.challenger])
+      .filter((p) => !matchPlayer(library, p.library_id, p.spoken_name))
+      .map((p) => p.spoken_name);
+    if (missing.length) {
+      console.log(`▸ Finding photos on Wikipedia for ${new Set(missing).size} players`);
+      if ((await fetchMissingPhotos(cfg, missing)).length) {
+        library = loadLibrary(cfg);
+        syncLibraryToPublic(cfg, library);
+      }
+    }
   }
   const { rounds, warnings } = buildRounds(analysis, library, transcript.words);
   console.log(`  ${rounds.length} rounds`);
@@ -221,6 +236,13 @@ export const processInterview = async (args: Args) => {
     revealDelaySec: cfg.reveal?.delaySec ?? 0.8,
   };
   writeJson(path.join(dir, "episode.json"), episode);
+  const used = rounds.flatMap((r) => [r.champion.image, r.challenger.image]).filter(Boolean).map((i) => i!.replace(/^library\//, ""));
+  const credits = creditsText(cfg, used);
+  const creditsFile = path.join(dir, "photo-credits.txt");
+  if (credits) {
+    fs.writeFileSync(creditsFile, credits);
+    console.log(`▸ Photo credits for the video description: ${path.relative(ROOT, creditsFile)}`);
+  } else fs.rmSync(creditsFile, { force: true });
   const review = reviewMarkdown({
     slug,
     rounds,
