@@ -143,6 +143,12 @@ export const fetchMissingPhotos = async (cfg: SeriesConfig, names: string[]): Pr
   const manifest = readManifest(dir);
   const added: string[] = [];
   for (const name of [...new Set(names)]) {
+    // Never replace a photo the player already has (e.g. one you added yourself).
+    const have = readManifest(dir).players.find((p) => norm(p.name) === norm(name) && fs.existsSync(path.join(dir, p.image)));
+    if (have || fs.existsSync(path.join(dir, `${slugify(name)}.jpg`))) {
+      console.log(`  • ${name}: already has a photo, skipped`);
+      continue;
+    }
     try {
       const found = await findPhoto(name);
       if (!found) {
@@ -154,7 +160,8 @@ export const fetchMissingPhotos = async (cfg: SeriesConfig, names: string[]): Pr
       const ext = (path.extname(new URL(found.thumbUrl).pathname).toLowerCase().match(/\.(jpe?g|png|webp)$/) ?? [".jpg"])[0];
       const image = `${slugify(name)}${ext === ".jpeg" ? ".jpg" : ext}`;
       fs.writeFileSync(path.join(dir, image), Buffer.from(await res.arrayBuffer()));
-      manifest.players = manifest.players.filter((p) => norm(p.name) !== norm(name));
+      const fresh = readManifest(dir);
+      manifest.players = fresh.players.filter((p) => norm(p.name) !== norm(name));
       manifest.players.push({ name, image, credit: found.credit });
       added.push(name);
       writeJson(path.join(dir, "players.json"), manifest);
