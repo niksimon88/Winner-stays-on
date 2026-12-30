@@ -58,7 +58,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const get = async (url: string) => {
   for (let attempt = 0; ; attempt++) {
     await sleep(300);
-    const res = await fetch(url, { headers: { "User-Agent": UA, "Api-User-Agent": UA } });
+    const res = await fetch(url, { headers: { "User-Agent": UA, "Api-User-Agent": UA }, signal: AbortSignal.timeout(30_000) });
     if (res.ok) return res;
     if ((res.status === 429 || res.status >= 500) && attempt < 3) {
       const wait = Number(res.headers.get("retry-after")) || 5 * (attempt + 1);
@@ -157,12 +157,12 @@ export const fetchMissingPhotos = async (cfg: SeriesConfig, names: string[]): Pr
       manifest.players = manifest.players.filter((p) => norm(p.name) !== norm(name));
       manifest.players.push({ name, image, credit: found.credit });
       added.push(name);
+      writeJson(path.join(dir, "players.json"), manifest);
       console.log(`  ✓ ${name}: ${found.credit.licence}, ${found.credit.author} (from "${found.title}")`);
     } catch (err) {
       console.log(`  ✗ ${name}: ${(err as Error).message}`);
     }
   }
-  if (added.length) writeJson(path.join(dir, "players.json"), manifest);
   return added;
 };
 

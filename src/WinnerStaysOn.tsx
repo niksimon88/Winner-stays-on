@@ -101,7 +101,7 @@ export const WinnerStaysOn: React.FC<CompositionProps> = ({ episode, layout }) =
       ))}
 
       {brand.showIntroSting ? (
-        <Sequence from={0} durationInFrames={Math.round(fps * 1.8)} name="Intro sting">
+        <Sequence from={0} durationInFrames={Math.round(fps * 1.1)} name="Intro sting">
           <IntroSting title={episode.seriesName} branding={brand} portrait={portrait} />
         </Sequence>
       ) : null}

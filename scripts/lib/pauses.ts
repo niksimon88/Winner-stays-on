@@ -111,7 +111,7 @@ export const planCuts = (opts: {
     const start = Math.max(s.start, regionStart);
     const end = Math.min(s.end, regionEnd);
     const len = end - start;
-    if (len <= cfg.maxPauseSec) continue;
+    if (len <= (start < regionStart + (cfg.openingSec ?? 0) ? Math.min(cfg.maxPauseSec, 0.35) : cfg.maxPauseSec)) continue;
     // Silence that runs into the lead-in / tail is already trimmed by the region itself.
     if (start <= regionStart + 0.01 || end >= regionEnd - 0.01) continue;
     // Whisper sometimes places a quietly spoken word inside a "silence": don't cut through it.
@@ -121,7 +121,15 @@ export const planCuts = (opts: {
     });
     if (swallowsWord) continue;
     const dramatic = dramaticTimes.some((t) => t >= start - 0.3 && t <= end + 1.5);
-    const keep = dramatic ? cfg.dramaticPauseSec : cfg.keepPauseSec;
+    // The opening is kept extra tight so the video gets going straight away.
+    const opening = start < regionStart + (cfg.openingSec ?? 0);
+    const keep = opening
+      ? dramatic
+        ? (cfg.openingDramaticPauseSec ?? cfg.dramaticPauseSec)
+        : (cfg.openingKeepPauseSec ?? cfg.keepPauseSec)
+      : dramatic
+        ? cfg.dramaticPauseSec
+        : cfg.keepPauseSec;
     if (len <= keep + 0.05) continue;
     removals.push({ start: start + keep / 2, end: end - keep / 2 });
   }

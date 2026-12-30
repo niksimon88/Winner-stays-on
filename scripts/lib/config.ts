@@ -20,6 +20,10 @@ export type SeriesConfig = {
     keepPauseSec: number;
     dramaticPauseSec: number;
     leadInSec: number;
+    /** First N seconds of the edit use the tighter "opening" pause lengths below. */
+    openingSec?: number;
+    openingKeepPauseSec?: number;
+    openingDramaticPauseSec?: number;
     tailSec: number;
     audioFadeFrames: number;
     punchInOnCuts: boolean;

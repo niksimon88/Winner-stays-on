@@ -110,7 +110,7 @@ Other options: `--audio file` (separate audio recording), `--slug name`, `--tran
 `config/series.json` holds the reusable settings:
 
 - **branding**: colours (winner green `#22C55E`), font (`fontFile` → a file in `public/fonts/`), toggles for the intro, outro, round labels and streaks
-- **pauses**: how aggressive pause removal is (`maxPauseSec`, `keepPauseSec`, `dramaticPauseSec`, punch-in)
+- **pauses**: how aggressive pause removal is (`maxPauseSec`, `keepPauseSec`, `dramaticPauseSec`, punch-in). The first `openingSec` seconds (default 10) use the tighter `openingKeepPauseSec` / `openingDramaticPauseSec` so videos start snappily
 - **photos.fetchMissing**: download freely licensed Wikipedia photos for players not in the library (default on)
 - **reveal.delaySec**: how long after the interviewee starts giving their answer the winner turns green (default 0.8 s). Raise it if the graphic gives the answer away early, lower it if it lags. Changing it only needs `npm run render -- <slug>`, not a re-process.
 - **sfx**: volume and which file plays for each event

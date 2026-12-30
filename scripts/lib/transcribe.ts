@@ -18,7 +18,14 @@ export const ensureWhisper = async (cfg: SeriesConfig) => {
   const { whisperCppVersion, model } = cfg.transcription;
   const whisperPath = path.join(WHISPER_DIR, "whisper.cpp");
   await installWhisperCpp({ to: whisperPath, version: whisperCppVersion, printOutput: true });
+  // A failed download can leave a tiny error page behind that looks like a model: remove it and retry.
+  const modelFile = path.join(whisperPath, `ggml-${model}.bin`);
+  if (fs.existsSync(modelFile) && fs.statSync(modelFile).size < 10_000_000) fs.rmSync(modelFile);
   await downloadWhisperModel({ model: model as WhisperModel, folder: whisperPath, printOutput: true });
+  if (!fs.existsSync(modelFile) || fs.statSync(modelFile).size < 10_000_000) {
+    fs.rmSync(modelFile, { force: true });
+    throw new Error("The speech model didn't download properly. Check your internet connection and run npm run setup again.");
+  }
   return whisperPath;
 };
 
