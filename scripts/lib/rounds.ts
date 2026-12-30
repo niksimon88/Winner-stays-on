@@ -32,7 +32,7 @@ const snapToName = (words: Word[], t: number, player: PlayerRef, lib: LibraryPla
   if (!hits.length) return null;
   hits.sort((a, b) => Math.abs(a.start - t) - Math.abs(b.start - t));
   // Walk back over the rest of the name ("Rhys" before "Penhallow") so the card lands on the first name.
-  const parts = (lib?.name ?? player.name).split(/\s+/).map(normWord).filter(Boolean);
+  const parts = (lib?.name ?? player.name).split(/[\s-]+/).map(normWord).filter(Boolean);
   let i = words.indexOf(hits[0]);
   while (i > 0 && hits[0].start - words[i - 1].start < 1.2 && parts.some((p) => close(normWord(words[i - 1].text), p))) i--;
   return words[i].start;

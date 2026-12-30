@@ -57,11 +57,11 @@ const percentile = (arr: Float32Array, p: number) => {
 export const findSilences = (
   profile: { db: Float32Array; windowSec: number },
   cfg: SeriesConfig["pauses"],
-): { silences: Segment[]; thresholdDb: number } => {
+): { silences: Silence[]; thresholdDb: number } => {
   const { db, windowSec } = profile;
   let threshold: number;
+  const floor = percentile(db, 0.1);
   if (cfg.silenceThresholdDb === "auto") {
-    const floor = percentile(db, 0.1);
     const speech = percentile(db, 0.85);
     threshold = floor + Math.max(6, (speech - floor) * 0.3);
   } else {
@@ -73,7 +73,7 @@ export const findSilences = (
     for (let k = Math.max(0, i - 2); k <= Math.min(db.length - 1, i + 2); k++) m = Math.max(m, db[k]);
     return m < threshold;
   };
-  const silences: Segment[] = [];
+  const silences: Silence[] = [];
   let startIdx: number | null = null;
   for (let i = 0; i <= db.length; i++) {
     const q = i < db.length && quiet(i);
@@ -81,18 +81,27 @@ export const findSilences = (
     if (!q && startIdx !== null) {
       const start = startIdx * windowSec;
       const end = i * windowSec;
-      if (end - start >= cfg.minSilenceSec) silences.push({ start, end });
+      if (end - start >= cfg.minSilenceSec) {
+        // Loudest moment inside (ignoring the edges): near the background hum means nobody is talking,
+        // however speech-to-text has placed its word timings.
+        let peak = -Infinity;
+        for (let k = startIdx + 3; k < i - 3; k++) peak = Math.max(peak, db[k]);
+        silences.push({ start, end, clean: peak < floor + 10 });
+      }
       startIdx = null;
     }
   }
   return { silences, thresholdDb: threshold };
 };
 
+/** A quiet stretch; `clean` = no sign of even quiet speech in it. */
+export type Silence = Segment & { clean?: boolean };
+
 export type PausePlan = { segments: Segment[]; removedSec: number; cuts: number };
 
 export const planCuts = (opts: {
   durationSec: number;
-  silences: Segment[];
+  silences: Silence[];
   words: Word[];
   /** Times where a longer, dramatic pause should be kept (e.g. just before a decision). */
   dramaticTimes: number[];
@@ -115,7 +124,7 @@ export const planCuts = (opts: {
     // Silence that runs into the lead-in / tail is already trimmed by the region itself.
     if (start <= regionStart + 0.01 || end >= regionEnd - 0.01) continue;
     // Whisper sometimes places a quietly spoken word inside a "silence": don't cut through it.
-    const swallowsWord = words.some((w) => {
+    const swallowsWord = !s.clean && words.some((w) => {
       const overlap = Math.min(w.end, end) - Math.max(w.start, start);
       return overlap > 0.5 * (w.end - w.start) && w.end - w.start > 0.12;
     });
