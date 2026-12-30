@@ -17,6 +17,8 @@ const enhanceVoice = (file: string, lufs: number) => {
   const af = [
     "highpass=f=80",
     "afftdn=nr=10:nf=-40",
+    // Levels the two voices: lifts the quieter off-camera questions toward the answers.
+    "dynaudnorm=f=200:g=9:p=0.9:m=8:s=10",
     "equalizer=f=3000:t=q:w=1:g=2",
     "acompressor=threshold=0.1:ratio=3:attack=5:release=150:makeup=1.5",
     `loudnorm=I=${lufs}:TP=-1.5:LRA=9`,
