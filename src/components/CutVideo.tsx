@@ -48,7 +48,7 @@ export const CutVideo: React.FC<Props> = ({ src, segments, fadeFrames, punchIn, 
               <OffthreadVideo
                 src={staticFile(src)}
                 trimBefore={s.sourceFrom}
-                volume={(f) => Math.min(1, (f + 1) / fade, (s.durationInFrames - f) / fade)}
+                volume={(f) => Math.min(1, i === 0 ? 1 : (f + 1) / fade, (s.durationInFrames - f) / fade)}
                 style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition }}
               />
             </AbsoluteFill>

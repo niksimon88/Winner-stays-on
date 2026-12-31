@@ -214,7 +214,7 @@ export const processInterview = async (args: Args) => {
   // 5. Pauses
   console.log("▸ Finding pauses");
   const { silences, thresholdDb } = findSilences(loudnessProfile(wav), cfg.pauses);
-  const plan = planCuts({
+  const plan0 = planCuts({
     durationSec: info.durationSec,
     silences,
     words: transcript.words,
@@ -223,6 +223,11 @@ export const processInterview = async (args: Args) => {
     // Chat before the first matchup ("is it recording?") is cut so the video starts on round 1.
     startAt: cfg.pauses.startAtFirstRound !== false ? firstQuestionStart(silences, rounds[0].introAt, cfg.pauses.leadInSec) : undefined,
   });
+  // Hand-picked cuts (episodes/<slug>/cuts.json: [[from, to], ...] in seconds), e.g. to trim chat.
+  const cutsFile = path.join(dir, "cuts.json");
+  const extraCuts: [number, number][] = fs.existsSync(cutsFile) ? readJson(cutsFile) : [];
+  const plan = applyExtraCuts(plan0, extraCuts);
+  if (extraCuts.length) console.log(`  + ${extraCuts.length} hand-picked cut(s) from cuts.json`);
   console.log(
     `  silence threshold ${thresholdDb.toFixed(1)} dBFS · ${plan.cuts} cuts · ${plan.removedSec.toFixed(1)}s removed`,
   );
@@ -300,7 +305,7 @@ export { parseArgs };
 function firstQuestionStart(silences: { start: number; end: number }[], introAt: number, leadIn: number) {
   const before = silences.filter((s) => s.end <= introAt + 0.05 && s.end >= introAt - 2.5);
   const start = before.length ? before[before.length - 1].end : introAt - 0.25;
-  return Math.max(0, start - Math.max(leadIn, 0.3));
+  return Math.max(0, start - Math.max(leadIn, 0.5));
 }
 
 /** Integrated loudness of a recording, in LUFS. */
@@ -308,4 +313,24 @@ function measureLufs(file: string): number | undefined {
   const r = spawnSync("ffmpeg", ["-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
   const m = [...(r.stderr ?? "").matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop();
   return m ? Number(m[1]) : undefined;
+}
+
+/** Removes the given [from, to] ranges from the kept segments. */
+function applyExtraCuts(
+  plan: { segments: { start: number; end: number }[]; removedSec: number; cuts: number },
+  cuts: [number, number][],
+) {
+  let segs = plan.segments;
+  for (const [a, b] of cuts) {
+    segs = segs.flatMap((s) => {
+      if (b <= s.start || a >= s.end) return [s];
+      const out: { start: number; end: number }[] = [];
+      if (a > s.start + 0.05) out.push({ start: s.start, end: a });
+      if (b < s.end - 0.05) out.push({ start: b, end: s.end });
+      return out;
+    });
+  }
+  const before = plan.segments.reduce((t, s) => t + s.end - s.start, 0);
+  const after = segs.reduce((t, s) => t + s.end - s.start, 0);
+  return { segments: segs, removedSec: plan.removedSec + before - after, cuts: Math.max(0, segs.length - 1) };
 }

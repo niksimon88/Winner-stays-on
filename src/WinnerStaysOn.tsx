@@ -66,7 +66,7 @@ export const WinnerStaysOn: React.FC<CompositionProps> = ({ episode, layout }) =
     // them to the voice (reference: a voice at -16 LUFS plays effects at the set volume).
     const voiceGain = episode.voiceLufs ? Math.min(1, Math.max(0.03, Math.pow(10, (episode.voiceLufs + 16) / 20))) : 1;
     const v = sfx.volume * voiceGain;
-    if (brand.showIntroSting) cues.push({ frame: 0, src: sfx.enter, volume: v * 0.8 });
+    // No whoosh at frame 0: it would mask the first words of the opening question.
     for (const r of rounds) {
       cues.push({ frame: r.introF, src: sfx.enter, volume: v });
       cues.push({ frame: r.introF + 10, src: sfx.vs, volume: v * 0.8 });
