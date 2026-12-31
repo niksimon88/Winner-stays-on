@@ -30,6 +30,10 @@ export const AnalysisSchema = z.object({
     }),
   ),
   notes: z.string(),
+  /** Times were checked by hand: use them exactly, without snapping to the transcript. */
+  exact_times: z.boolean().optional(),
+  /** Where the edit starts (seconds), if set by hand. */
+  start_time: z.number().optional(),
 });
 export type Analysis = z.infer<typeof AnalysisSchema>;
 

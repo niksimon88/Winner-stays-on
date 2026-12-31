@@ -75,9 +75,11 @@ export const buildRounds = (analysis: Analysis, library: LibraryPlayer[], words:
       }
     }
 
-    const introSnap = snapToName(words, r.intro_time, challenger, chalLib, [-4, 4]);
+    // exact_times: the times were checked by hand; use them as given (no snapping to the transcript).
+    const exact = analysis.exact_times === true;
+    const introSnap = exact ? null : snapToName(words, r.intro_time, challenger, chalLib, [-4, 4]);
     const introAt = Math.max(0, (introSnap ?? r.intro_time) - 0.15);
-    let decisionAt = snapToWordStart(words, r.decision_time);
+    let decisionAt = exact ? r.decision_time : snapToWordStart(words, r.decision_time);
     if (decisionAt <= introAt + 0.8) {
       warnings.push(`Round ${index}: decision (${fmtTime(decisionAt)}) is right on top of the intro — check timing.`);
       decisionAt = introAt + 0.8;

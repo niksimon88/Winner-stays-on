@@ -221,7 +221,9 @@ export const processInterview = async (args: Args) => {
     dramaticTimes: rounds.map((r) => r.decisionAt),
     cfg: cfg.pauses,
     // Chat before the first matchup ("is it recording?") is cut so the video starts on round 1.
-    startAt: cfg.pauses.startAtFirstRound !== false ? firstQuestionStart(silences, rounds[0].introAt, cfg.pauses.leadInSec) : undefined,
+    startAt:
+      analysis.start_time ??
+      (cfg.pauses.startAtFirstRound !== false ? firstQuestionStart(silences, rounds[0].introAt, cfg.pauses.leadInSec) : undefined),
   });
   // Hand-picked cuts (episodes/<slug>/cuts.json: [[from, to], ...] in seconds), e.g. to trim chat.
   const cutsFile = path.join(dir, "cuts.json");
